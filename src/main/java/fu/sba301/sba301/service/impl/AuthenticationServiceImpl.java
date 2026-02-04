@@ -5,7 +5,9 @@ import fu.sba301.sba301.dto.LoginRequestDTO;
 import fu.sba301.sba301.dto.RegisterUserDTO;
 import fu.sba301.sba301.dto.UserDTO;
 import fu.sba301.sba301.dto.UserDetailDTO;
+import fu.sba301.sba301.entity.Role;
 import fu.sba301.sba301.entity.User;
+import fu.sba301.sba301.repository.RoleRepository;
 import fu.sba301.sba301.repository.UserRepository;
 import fu.sba301.sba301.service.AuthenticationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,44 +17,99 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+
 @Service
 public class AuthenticationServiceImpl implements AuthenticationService {
 
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     public AuthenticationServiceImpl(AuthenticationManager authenticationManager,
-                                      PasswordEncoder passwordEncoder,
-                                      UserRepository userRepository) {
+                                     PasswordEncoder passwordEncoder,
+                                     UserRepository userRepository,
+                                     RoleRepository roleRepository
+                                    ) {
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
     }
+
+//    @Override
+//    public UserDTO signup(RegisterUserDTO registerUserDTO) {
+//        UserDTO userDTO = new UserDTO();
+//        userDTO.setFullName(registerUserDTO.getFullName());
+//        userDTO.setEmail(registerUserDTO.getEmail());
+//        userDTO.setPassword(passwordEncoder.encode(registerUserDTO.getPassword()));
+//        User user = new User(
+//                userDTO.getFullName(),
+//                passwordEncoder.encode(registerUserDTO.getPassword()),
+//                userDTO.getEmail(),
+//                new Role(1, "USER"));
+//
+//        User savedUser = userRepository.save(user);
+//        userDTO.setRole(user.getRole().getName());
+//        userDTO.setRoleId(user.getRole().getId());
+//        userDTO.setUserId(savedUser.getUserId());
+//        return userDTO;
+//
+//    }
     @Override
     public UserDTO signup(RegisterUserDTO registerUserDTO) {
-        User user = new User();
-        user.setUsername(registerUserDTO.getFullName());
-        user.setEmail(registerUserDTO.getEmail());
-        user.setPassword(passwordEncoder.encode(registerUserDTO.getPassword()));
-        user.setRole(new fu.sba301.sba301.entity.Role(1, "USER"));
-        User user1 = userRepository.save(user);
-        return new UserDTO(user1.getUserId(), user1.getUsername(), user1.getPassword(), user1.getEmail(), user1.getRole().getId(), user1.getRole().getName());
+        // tìm hoặc tạo role USER
+        Role userRole = roleRepository.findByName("USER")
+                .orElseGet(() -> roleRepository.save(new Role("USER")));
 
+        // tạo entity User
+        User user = new User(
+                registerUserDTO.getFullName(),
+                passwordEncoder.encode(registerUserDTO.getPassword()),
+                registerUserDTO.getEmail(),
+                userRole
+        );
+
+        User savedUser = userRepository.save(user);
+
+        // map sang UserDTO
+        UserDTO userDTO = new UserDTO();
+        userDTO.setUserId(savedUser.getUserId());
+        userDTO.setFullName(savedUser.getUsername());
+        userDTO.setEmail(savedUser.getEmail());
+        userDTO.setRoleId(savedUser.getRole().getId());
+        userDTO.setRole(savedUser.getRole().getName());
+        // KHÔNG trả password thật ra ngoài
+        userDTO.setPassword(null);
+
+        return userDTO;
     }
 
     @Override
-    public UserDetailDTO authenticate(LoginRequestDTO loginUserDTO) {
-        System.out.println("User authenticated + email: " + loginUserDTO.getEmail() + " password: " + loginUserDTO.getPassword() + "");
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(loginUserDTO.getEmail(), loginUserDTO.getPassword()));
-        System.out.println("User authenticated + email: " + loginUserDTO.getEmail() + " password: " + loginUserDTO.getPassword() + "");
-        User user = userRepository.findByEmail(loginUserDTO.getEmail()).orElseThrow();
-        if (user == null) {
-            System.out.println("User not found");
-        } else {
-            System.out.println("User found :" + user.getUsername());
+    public UserDTO authenticate(LoginRequestDTO loginRequestDTO) {
+        // Xác thực thông tin đăng nhập với Spring Security
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        loginRequestDTO.getEmail(),
+                        loginRequestDTO.getPassword()
+                )
+        );
+        // Tìm user theo email
+        var optionalUser = userRepository.findByEmail(loginRequestDTO.getEmail());
+        if (optionalUser.isEmpty()) {
+            throw new RuntimeException("User not found with email: " + loginRequestDTO.getEmail());
         }
-        UserDTO userDTO = new UserDTO(user.getUserId(), user.getUsername(), user.getPassword(), user.getEmail(), user.getRole().getId(), user.getRole().getName());
-        return new UserDetailDTO(userDTO);
+
+        var user = optionalUser.get();
+        UserDTO userDTO = new UserDTO(
+                user.getUserId(),
+                user.getUsername(),
+                user.getPassword(),
+                user.getEmail(),
+                user.getRole().getId(),
+                user.getRole().getName()
+        );
+
+        return userDTO;
     }
 
     @Override
@@ -68,6 +125,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 user.getEmail(),
                 user.getRole().getId(),
                 user.getRole().getName()
-                )).toList();
+        )).toList();
     }
 }

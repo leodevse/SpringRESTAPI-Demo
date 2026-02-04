@@ -11,6 +11,6 @@ import java.util.List;
 
 public interface AuthenticationService {
     UserDTO signup(RegisterUserDTO registerUserDTO);
-    UserDetailDTO authenticate(LoginRequestDTO loginUserDTO);
+    UserDTO authenticate(LoginRequestDTO loginRequestDTO);
     List<UserDTO> getAllUsers();
 }

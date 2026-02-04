@@ -25,10 +25,16 @@ public class UserController {
         return userService.getAllUsers();
     }
     @GetMapping("/me")
-    public ResponseEntity<UserDetailDTO> getAuthenticatedUser(@AuthenticationPrincipal UserDetails userDetails) {
-        UserDetailDTO userPrincipal = (UserDetailDTO) userDetails;
-        return ResponseEntity.ok(userPrincipal);
+    public UserDTO getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
+        UserDTO userDTO = (UserDTO) userDetails;
+        return userDTO;
     }
+//    @CrossOrigin(origins = "http://localhost:4200")
+//    @GetMapping("/me")
+//    public ResponseEntity<UserDetailDTO> getAuthenticatedUser(@AuthenticationPrincipal UserDetails userDetails) {
+//        UserDetailDTO userPrincipal = (UserDetailDTO) userDetails;
+//        return ResponseEntity.ok(userPrincipal);
+//    }
     @GetMapping("/{username}")
     public UserDTO getUser(@PathVariable String username) {
         return userService.getUser(username);
